@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamSave - YouTube Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 3px solid #ef4444;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .progress-bar-fill {
+            transition: width 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-white flex flex-col items-center p-4 md:p-8">
+
+    <!-- Header -->
+    <header class="text-center mb-12 animate-fade-in">
+        <h1 class="text-4xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-red-500 to-pink-500 bg-clip-text text-transparent">
+            StreamSave
+        </h1>
+        <p class="text-gray-400 text-lg">Download your favorite YouTube videos in high quality</p>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl">
+        <div class="glass-card rounded-3xl p-6 md:p-10 shadow-2xl">
+            <!-- Input Section -->
+            <div class="flex flex-col md:flex-row gap-4 mb-8">
+                <div class="relative flex-grow">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i class="fab fa-youtube text-red-500 text-xl"></i>
+                    </div>
+                    <input 
+                        type="text" 
+                        id="videoUrl" 
+                        placeholder="Paste YouTube link here (e.g. https://youtube.com/watch?...)" 
+                        class="w-full bg-white/10 border border-white/20 rounded-2xl py-4 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all text-white placeholder-gray-500"
+                    >
+                </div>
+                <button 
+                    onclick="analyzeVideo()" 
+                    id="analyzeBtn"
+                    class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-2xl transition-all flex items-center justify-center gap-2"
+                >
+                    <span>Analyze</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- Status/Error Message -->
+            <div id="statusMessage" class="hidden mb-6 p-4 rounded-xl text-center"></div>
+
+            <!-- Result Section (Hidden by default) -->
+            <div id="resultSection" class="hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div class="flex flex-col md:flex-row gap-6 mb-8">
+                    <div class="w-full md:w-1/3">
+                        <img id="thumbnail" src="" alt="Thumbnail" class="rounded-xl w-full shadow-lg border border-white/10">
+                    </div>
+                    <div class="w-full md:w-2/3">
+                        <h2 id="videoTitle" class="text-xl font-bold mb-2 leading-tight">Video Title Placeholder</h2>
+                        <p id="videoAuthor" class="text-gray-400 mb-4">Channel Name</p>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-white/5 p-3 rounded-lg border border-white/5">
+                                <p class="text-xs text-gray-500 uppercase">Duration</p>
+                                <p id="duration" class="font-semibold">0:00</p>
+                            </div>
+                            <div class="bg-white/5 p-3 rounded-lg border border-white/5">
+                                <p class="text-xs text-gray-500 uppercase">Views</p>
+                                <p id="views" class="font-semibold">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Download Options -->
+                <div class="space-y-3">
+                    <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Select Quality</h3>
+                    
+                    <div class="grid gap-3" id="formatList">
+                        <!-- Formats will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download Progress (Hidden by default) -->
+            <div id="progressSection" class="hidden mt-8 border-t border-white/10 pt-8">
+                <div class="flex justify-between mb-2">
+                    <span id="progressStatus" class="text-sm font-medium">Downloading...</span>
+                    <span id="progressPercent" class="text-sm font-medium">0%</span>
+                </div>
+                <div class="w-full bg-white/10 rounded-full h-2.5">
+                    <div id="progressBar" class="bg-red-600 h-2.5 rounded-full progress-bar-fill" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+            <div class="glass-card p-6 rounded-2xl text-center">
+                <i class="fas fa-bolt text-yellow-400 text-2xl mb-4"></i>
+                <h4 class="font-bold mb-2">Fast Speed</h4>
+                <p class="text-gray-400 text-sm">High-speed processing and downloading.</p>
+            </div>
+            <div class="glass-card p-6 rounded-2xl text-center">
+                <i class="fas fa-shield-alt text-green-400 text-2xl mb-4"></i>
+                <h4 class="font-bold mb-2">Secure</h4>
+                <p class="text-gray-400 text-sm">No malware or intrusive pop-up ads.</p>
+            </div>
+            <div class="glass-card p-6 rounded-2xl text-center">
+                <i class="fas fa-infinity text-blue-400 text-2xl mb-4"></i>
+                <h4 class="font-bold mb-2">Unlimited</h4>
+                <p class="text-gray-400 text-sm">Download as many videos as you want.</p>
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-16 text-gray-500 text-sm">
+        <p>&copy; 2024 StreamSave. Educational Purpose Only.</p>
+    </footer>
+
+    <script>
+        const statusMsg = document.getElementById('statusMessage');
+        const resultSec = document.getElementById('resultSection');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+
+        function showMessage(text, isError = false) {
+            statusMsg.innerText = text;
+            statusMsg.className = `block mb-6 p-4 rounded-xl text-center ${isError ? 'bg-red-500/20 text-red-200' : 'bg-blue-500/20 text-blue-200'}`;
+        }
+
+        async function analyzeVideo() {
+            const url = document.getElementById('videoUrl').value.trim();
+            if (!url || !url.includes('youtube.com') && !url.includes('youtu.be')) {
+                showMessage("Please enter a valid YouTube URL", true);
+                return;
+            }
+
+            // UI Loading State
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<div class="loader"></div>';
+            resultSec.classList.add('hidden');
+            statusMsg.classList.add('hidden');
+
+            // SIMULATING API CALL
+            // In a real app, you would use fetch('https://your-api.com/analyze?url=' + url)
+            setTimeout(() => {
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerHTML = '<span>Analyze</span><i class="fas fa-arrow-right"></i>';
+                
+                // Mock Data
+                document.getElementById('thumbnail').src = "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=400";
+                document.getElementById('videoTitle').innerText = "Top 10 Programming Languages in 2024";
+                document.getElementById('videoAuthor').innerText = "TechMastery Pro";
+                document.getElementById('duration').innerText = "12:45";
+                document.getElementById('views').innerText = "1.2M";
+
+                const formatList = document.getElementById('formatList');
+                formatList.innerHTML = '';
+                
+                const formats = [
+                    { q: '1080p (Full HD)', size: '145 MB', type: 'MP4' },
+                    { q: '720p (HD)', size: '82 MB', type: 'MP4' },
+                    { q: '480p', size: '45 MB', type: 'MP4' },
+                    { q: 'MP3 Audio', size: '12 MB', type: 'MP3' }
+                ];
+
+                formats.forEach(f => {
+                    const btn = document.createElement('button');
+                    btn.className = "flex justify-between items-center bg-white/5 hover:bg-white/10 border border-white/10 p-4 rounded-xl transition-all group";
+                    btn.onclick = () => startDownload(f.q);
+                    btn.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-download text-red-500 group-hover:scale-110 transition-transform"></i>
+                            <span class="font-medium">${f.q}</span>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <span class="text-xs text-gray-500">${f.type}</span>
+                            <span class="text-sm font-bold text-gray-300">${f.size}</span>
+                        </div>
+                    `;
+                    formatList.appendChild(btn);
+                });
+
+                resultSec.classList.remove('hidden');
+            }, 1500);
+        }
+
+        function startDownload(quality) {
+            const progressSection = document.getElementById('progressSection');
+            const progressBar = document.getElementById('progressBar');
+            const progressPercent = document.getElementById('progressPercent');
+            const progressStatus = document.getElementById('progressStatus');
+
+            progressSection.classList.remove('hidden');
+            progressSection.scrollIntoView({ behavior: 'smooth' });
+
+            let progress = 0;
+            progressStatus.innerText = `Preparing ${quality}...`;
+            
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 10) + 2;
+                if (progress > 100) progress = 100;
+
+                progressBar.style.width = progress + '%';
+                progressPercent.innerText = progress + '%';
+
+                if (progress >= 10 && progress < 40) progressStatus.innerText = "Extracting video stream...";
+                if (progress >= 40 && progress < 80) progressStatus.innerText = "Merging audio and video...";
+                if (progress >= 80 && progress < 100) progressStatus.innerText = "Finalizing download...";
+
+                if (progress === 100) {
+                    clearInterval(interval);
+                    progressStatus.innerText = "Download Ready!";
+                    progressStatus.classList.add('text-green-400');
+                    
+                    // Simple logic to show a simulated "save"
+                    setTimeout(() => {
+                        alert("For a real downloader, you would connect this frontend to a backend service like 'ytdl-core' or a RapidAPI endpoint to get the actual file blob.");
+                    }, 500);
+                }
+            }, 300);
+        }
+    </script>
+</body>
+</html>
